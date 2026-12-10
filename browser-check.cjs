@@ -47,6 +47,30 @@ const assert=require('node:assert/strict');
  assert(await page.locator('#undo').isDisabled());
 
  await page.locator('#language').click();
+ const guideButton=page.locator('#help');
+ await guideButton.focus();
+ await page.keyboard.press('Enter');
+ assert(await page.getByRole('dialog',{name:'天亮之前'}).isVisible());
+ assert(await page.getByRole('button',{name:'关闭',exact:true}).isVisible());
+ await page.keyboard.press('Escape');
+ assert(await guideButton.evaluate(el=>document.activeElement===el));
+
+ const photoButton=page.locator('[data-object=photo]');
+ await photoButton.focus();
+ await page.keyboard.press('Enter');
+ assert(await page.getByRole('dialog',{name:'旧照片'}).isVisible());
+ assert(await page.getByRole('button',{name:'关闭',exact:true}).isVisible());
+ await page.keyboard.press('Escape');
+ assert(await photoButton.evaluate(el=>document.activeElement===el));
+ await page.locator('#undo').click();
+
+ const resetButton=page.locator('#restart');
+ await resetButton.focus();
+ await page.keyboard.press('Enter');
+ assert(await page.getByRole('dialog',{name:'重新回到今晚？'}).isVisible());
+ assert(await page.locator('#cancel-reset').evaluate(el=>document.activeElement===el));
+ await page.keyboard.press('Escape');
+ assert(await resetButton.evaluate(el=>document.activeElement===el));
  // Opening is gated by two distinct objects, with visible progress and feedback.
  await page.locator('#finish').click({force:true});assert(!(await page.locator('#ending').isVisible()));assert((await page.locator('#readiness').innerText()).includes('0/2'));assert((await page.locator('#status').innerText()).includes('2'));
  await page.locator('[data-object=photo]').click();await page.locator('#put-back').click();await page.locator('[data-object=photo]').click();await page.locator('#put-back').click();assert((await page.locator('#readiness').innerText()).includes('1/2'));await page.locator('#finish').click({force:true});assert(!(await page.locator('#ending').isVisible()));
@@ -57,7 +81,7 @@ const assert=require('node:assert/strict');
  const room=await page.locator('#studio').boundingBox(), lamp=await page.locator('#lamp').boundingBox();
  await page.mouse.move(lamp.x+lamp.width/2,lamp.y+lamp.height/2);await page.mouse.down();await page.mouse.move(room.x+room.width*.48,lamp.y+lamp.height/2,{steps:12});await page.mouse.up();assert.equal(await page.locator('#hidden-light').evaluate(e=>e.style.opacity),'1');
  await page.locator('[data-object=label]').click();await page.locator('#label-toggle').click();await page.locator('#put-back').click();assert(await page.locator('.label').evaluate(e=>e.classList.contains('removed')));
- await page.locator('#finish').click();assert.equal(await page.locator('#ending-title').innerText(),'先让画留在这里');await page.locator('#continue').click();
+ await page.locator('#finish').click();assert(await page.getByRole('dialog',{name:'先让画留在这里'}).isVisible());await page.locator('#continue').click();
  await page.locator('.place-option[data-place=rack]').click();
  await page.locator('#light').fill('78');await page.locator('#light').dispatchEvent('change');assert.equal(await page.locator('#hidden-light').evaluate(e=>e.style.opacity),'1');
  await page.locator('#finish').click();assert.equal(await page.locator('#ending-title').innerText(),'留一个可以等待的位置');assert.equal(await page.locator('#ending').getAttribute('data-ending'),'rack');assert(await page.locator('#final-scene svg').count());await page.locator('#continue').click();

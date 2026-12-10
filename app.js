@@ -89,9 +89,13 @@ function endDrag(e,cancel=false){
   setPlace(places[(places.indexOf(state.place)+1)%3]);
   return;
  }
- const x=(e.clientX-d.rect.left)/d.rect.width*100,y=(e.clientY-d.rect.top)/d.rect.height*100;
- const target=x>=32&&x<=64&&y>=12&&y<=60?'wall':x>=69&&x<=86&&y>=53&&y<=80?'rack':x>=79&&x<=100&&y>=79&&y<=100?'pack':null;
- if(target){setPlace(target);return;}
+ for(const zone of $('studio').querySelectorAll('.zone[data-place]')){
+  const rect=zone.getBoundingClientRect();
+  if(e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom){
+   setPlace(zone.dataset.place);
+   return;
+  }
+ }
  status=T('Place it inside a marked area. The painting returned safely.','请放到标记区域内，画已回到原处。');
  render();
 }

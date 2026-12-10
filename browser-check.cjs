@@ -18,6 +18,27 @@ const assert=require('node:assert/strict');
  assert.equal(await page.locator('#painting').getAttribute('data-location'),'wall');
  assert(await page.locator('#undo').isDisabled());
 
+ // The outlined packing area is the drop target, including under a different viewport size.
+ await page.setViewportSize({width:960,height:850});
+ const packingZone=await page.locator('#studio .zone[data-place=pack]').boundingBox();
+ const dropAt=async(x,y)=>{
+  const box=await page.locator('#painting').boundingBox();
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+  await page.mouse.down();
+  await page.mouse.move(x,y,{steps:10});
+  await page.mouse.up();
+ };
+ const packingY=packingZone.y+packingZone.height/2;
+ await dropAt(packingZone.x-4,packingY);
+ assert.equal(await page.locator('#painting').getAttribute('data-location'),'wall');
+ assert(await page.locator('#undo').isDisabled());
+ await dropAt(packingZone.x+4,packingY);
+ assert.equal(await page.locator('#painting').getAttribute('data-location'),'pack');
+ await page.locator('#undo').click();
+ assert.equal(await page.locator('#painting').getAttribute('data-location'),'wall');
+ assert(await page.locator('#undo').isDisabled());
+ await page.setViewportSize({width:1440,height:1000});
+
  // If the browser takes pointer capture away, restore the position and discovery.
  const firstLamp=await page.locator('#lamp').boundingBox();
  const lampY=firstLamp.y+firstLamp.height/2;

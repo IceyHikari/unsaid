@@ -113,6 +113,8 @@ function render(){
  $('readiness').textContent=inspected<2?T(`Before opening: inspect two different objects (${inspected}/2).`,`开门前，先查看两件不同物品（${inspected}/2）。`):T('Two objects inspected. Your exhibition is ready to open.','已查看两件物品，可以开门看看明天了。');
  $('finish').setAttribute('aria-disabled',String(inspected<2));
  $('help-language').textContent=T('中文','English');
+ $('close-help').setAttribute('aria-label',T('Close','关闭'));
+ $('close-inspect').setAttribute('aria-label',T('Close','关闭'));
  $('help-ok').textContent=T('Start exploring','开始整理');
  document.querySelector('.mini-label').textContent=T('ROOM\n2026','房间\n2026');
  document.querySelector('.label').setAttribute('title',state.label?T('Visitors will read Alex’s personal statement.','观众会读到阿岚的私人自述。'):T('The statement is set aside; visitors will see the artwork alone.','私人自述已收起，观众只看作品。'));

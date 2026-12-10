@@ -5,7 +5,10 @@ let lang=0,state=initial(),history=[],currentObject=null,flipped=false,drag=null
 const names={wall:['Wall','墙面'],rack:['Holding rack','暂存架'],pack:['Packing area','包装区'],photo:['Old photograph','旧照片'],sketch:['Study sheet','草稿'],label:['Exhibition label','展签']};
 const text={welcome:["Could you help me get this room ready? I'm still not sure how much I want to share tomorrow.","陪我整理一下吧。我还没想好，明天到底想让别人看见多少。"],light:["There. That strip by the curtain. She always left it open a little. That's the part I kept repainting.","就是那里，窗帘旁边的那条光。她总会留一道缝。那是我一直重画的部分。"],wall:["From here you can see the whole room. Could we leave a little space around it?","放在这里，能看见整个房间。周围留一点空白吧。"],rack:["Let's leave it here while I think. It feels easier when it doesn't have to be a final decision.","先放在这里，让我想想。不用马上决定的话，好像就没那么难了。"],pack:["Maybe I'll take it home tonight. Could you leave the wrapping open until we're done?","也许今晚我想把它带回家。先别封好包装，等我们整理完。"],labelOff:["Thank you. I can show the painting without giving everyone the whole story.","谢谢。把画留下，也不一定要把所有事情都讲出来。"],labelOn:["That is a lot to put beside a painting. Let me look at it once more before morning.","放在一幅画旁边，这些话好像有点多。天亮前，再让我看一次吧。"]};
 function snapshot(){return {state:structuredClone(state),voice};}
-function save(){history.push(snapshot());if(history.length>60)history.shift();}
+function save(previous=snapshot()){history.push(previous);if(history.length>60)history.shift();}
+function saveLight(previous){
+ if(state.light!==previous.state.light||state.revealed!==previous.state.revealed)save(previous);
+}
 // A shared light model follows the painting rather than requiring wall placement.
 function lightTarget(){return {wall:48,rack:78,pack:88}[state.place];}
 function aligned(){return Math.abs(state.light-lightTarget())<=7;}
@@ -59,12 +62,47 @@ function renderEnding(){let title,copy;if(state.place==='pack'){title=T('Somethi
 document.querySelectorAll('[data-place]').forEach(b=>b.onclick=()=>setPlace(b.dataset.place));document.querySelectorAll('[data-object]').forEach(b=>b.onclick=()=>openObject(b.dataset.object));$('flip').onclick=()=>{flipped=!flipped;renderObject();};$('close-inspect').onclick=$('put-back').onclick=closeObject;$('inspect').addEventListener('close',()=>{currentObject=null;});$('label-toggle').onclick=()=>{save();state.label=!state.label;voice=state.label?'labelOn':'labelOff';status=T('The label has moved.','展签的位置已改变。');render();};
 $('language').onclick=()=>{lang=1-lang;status='';render();};$('help').onclick=()=>$('help-dialog').showModal();$('close-help').onclick=$('help-ok').onclick=()=>$('help-dialog').close();$('undo').onclick=()=>{if(!history.length)return;const old=history.pop();state=old.state;voice=old.voice;status=T('Previous arrangement restored.','已恢复上一步的布置。');render();};
 $('restart').onclick=()=>$('reset-dialog').showModal();$('cancel-reset').onclick=()=>$('reset-dialog').close();$('confirm-reset').onclick=()=>{state=initial();history=[];voice='welcome';status=T('The evening begins again.','又回到了展览前夜。');$('reset-dialog').close();render();};
-let sliderStart=null;$('light').addEventListener('input',()=>{if(!sliderStart)sliderStart=snapshot();state.light=Number($('light').value);detectLight();render();});$('light').addEventListener('change',()=>{if(sliderStart){history.push(sliderStart);sliderStart=null;}render();});
+let sliderStart=null;$('light').addEventListener('input',()=>{if(!sliderStart)sliderStart=snapshot();state.light=Number($('light').value);detectLight();render();});$('light').addEventListener('change',()=>{if(sliderStart){saveLight(sliderStart);sliderStart=null;}render();});
 $('finish').onclick=()=>{if($('ending').open)return;if(state.seen.length<2){const remaining=2-state.seen.length;status=T(`Inspect ${remaining} more different object${remaining===1?'':'s'}: photograph, studies or label. Then you can open the doors.`,`再查看 ${remaining} 件不同物品（旧照片、草稿或展签），就可以开门了。`);render();return;}renderEnding();$('ending').showModal();};$('continue').onclick=()=>$('ending').close();
-function beginDrag(e,kind){if(e.button!==0)return;drag={kind,id:e.pointerId,startX:e.clientX,startY:e.clientY,moved:false,before:snapshot(),rect:$('studio').getBoundingClientRect()};e.currentTarget.setPointerCapture(e.pointerId);if(kind==='painting')$('studio').classList.add('dragging-room');}
-function moveDrag(e){if(!drag||e.pointerId!==drag.id)return;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5)drag.moved=true;if(!drag.moved)return;const x=(e.clientX-drag.rect.left)/drag.rect.width*100,y=(e.clientY-drag.rect.top)/drag.rect.height*100;if(drag.kind==='lamp'){state.light=Math.max(12,Math.min(88,x));detectLight();render();}else{$('painting').classList.add('dragging');Object.assign($('painting').style,{left:Math.max(0,Math.min(80,x-10))+'%',top:Math.max(0,Math.min(70,y-12))+'%',width:'20%'});}}
-function endDrag(e,cancel=false){if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;$('studio').classList.remove('dragging-room');$('painting').classList.remove('dragging');if(cancel){state=d.before.state;voice=d.before.voice;status=T('Movement cancelled; the previous position was restored.','移动已取消，恢复原来的位置。');render();return;}if(d.kind==='lamp'){if(d.moved)history.push(d.before);render();return;}if(!d.moved){const places=['wall','rack','pack'];setPlace(places[(places.indexOf(state.place)+1)%3]);return;}const x=(e.clientX-d.rect.left)/d.rect.width*100,y=(e.clientY-d.rect.top)/d.rect.height*100;const target=x>=32&&x<=64&&y>=12&&y<=60?'wall':x>=69&&x<=86&&y>=53&&y<=80?'rack':x>=79&&x<=100&&y>=79&&y<=100?'pack':null;if(target){history.push(d.before);state.place=target;voice=target;status=T('Painting placed.','画已放好。');detectLight();}else status=T('Place it inside a marked area. The painting returned safely.','请放到标记区域内，画已回到原处。');render();}
-for(const [id,kind] of [['painting','painting'],['lamp','lamp']]){const b=$(id);b.addEventListener('pointerdown',e=>beginDrag(e,kind));b.addEventListener('pointermove',moveDrag);b.addEventListener('pointerup',e=>endDrag(e));b.addEventListener('pointercancel',e=>endDrag(e,true));}
+function beginDrag(e,kind){if(e.button!==0||drag)return;drag={kind,id:e.pointerId,startX:e.clientX,startY:e.clientY,moved:false,before:snapshot(),rect:$('studio').getBoundingClientRect()};e.currentTarget.setPointerCapture(e.pointerId);if(kind==='painting')$('studio').classList.add('dragging-room');}
+function moveDrag(e){if(!drag||e.pointerId!==drag.id)return;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5)drag.moved=true;if(!drag.moved)return;const x=(e.clientX-drag.rect.left)/drag.rect.width*100,y=(e.clientY-drag.rect.top)/drag.rect.height*100;if(drag.kind==='lamp'){state.light=Math.max(12,Math.min(88,Math.round(x)));detectLight();render();}else{$('painting').classList.add('dragging');Object.assign($('painting').style,{left:Math.max(0,Math.min(80,x-10))+'%',top:Math.max(0,Math.min(70,y-12))+'%',width:'20%'});}}
+function endDrag(e,cancel=false){
+ if(!drag||e.pointerId!==drag.id)return;
+ const d=drag;
+ drag=null;
+ $('studio').classList.remove('dragging-room');
+ $('painting').classList.remove('dragging');
+ if(cancel){
+  state=d.before.state;
+  voice=d.before.voice;
+  status=T('Movement cancelled; the previous position was restored.','移动已取消，恢复原来的位置。');
+  render();
+  return;
+ }
+ if(d.kind==='lamp'){
+  if(d.moved)saveLight(d.before);
+  render();
+  return;
+ }
+ if(!d.moved){
+  const places=['wall','rack','pack'];
+  setPlace(places[(places.indexOf(state.place)+1)%3]);
+  return;
+ }
+ const x=(e.clientX-d.rect.left)/d.rect.width*100,y=(e.clientY-d.rect.top)/d.rect.height*100;
+ const target=x>=32&&x<=64&&y>=12&&y<=60?'wall':x>=69&&x<=86&&y>=53&&y<=80?'rack':x>=79&&x<=100&&y>=79&&y<=100?'pack':null;
+ if(target){setPlace(target);return;}
+ status=T('Place it inside a marked area. The painting returned safely.','请放到标记区域内，画已回到原处。');
+ render();
+}
+for(const kind of ['painting','lamp']){
+ const button=$(kind);
+ button.addEventListener('pointerdown',e=>beginDrag(e,kind));
+ button.addEventListener('pointermove',moveDrag);
+ button.addEventListener('pointerup',e=>endDrag(e));
+ button.addEventListener('pointercancel',e=>endDrag(e,true));
+ button.addEventListener('lostpointercapture',e=>endDrag(e,true));
+}
 $('painting').addEventListener('click',e=>{if(e.detail===0){const places=['wall','rack','pack'];setPlace(places[(places.indexOf(state.place)+1)%3]);}});
 // Additional scene feedback and the final visitor view use the same live arrangement.
 function render(){

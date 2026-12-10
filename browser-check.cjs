@@ -8,6 +8,44 @@ const assert=require('node:assert/strict');
  await page.goto('http://127.0.0.1:8033');
  assert(await page.locator('#help-dialog').isVisible());assert.equal(await page.locator('html').getAttribute('lang'),'en');assert((await page.locator('#help-copy').innerText()).includes('TWO'));assert.equal(await page.locator('#help-language').innerText(),'中文');await page.locator('#help-language').click();assert((await page.locator('#help-copy').innerText()).includes('至少两件'));await page.locator('#help-language').click();await page.screenshot({path:'screenshot-guide.png',fullPage:true});await page.locator('#help-ok').click();
  await page.screenshot({path:'screenshot.png',fullPage:true});
+ // Returning a piece to its original position must not consume an undo step.
+ const firstRoom=await page.locator('#studio').boundingBox();
+ const firstPainting=await page.locator('#painting').boundingBox();
+ await page.mouse.move(firstPainting.x+firstPainting.width/2,firstPainting.y+firstPainting.height/2);
+ await page.mouse.down();
+ await page.mouse.move(firstRoom.x+firstRoom.width*.55,firstRoom.y+firstRoom.height*.46,{steps:8});
+ await page.mouse.up();
+ assert.equal(await page.locator('#painting').getAttribute('data-location'),'wall');
+ assert(await page.locator('#undo').isDisabled());
+
+ // If the browser takes pointer capture away, restore the position and discovery.
+ const firstLamp=await page.locator('#lamp').boundingBox();
+ const lampY=firstLamp.y+firstLamp.height/2;
+ await page.locator('#lamp').evaluate(el=>{
+  el.addEventListener('gotpointercapture',e=>{el.dataset.testPointer=e.pointerId;},{once:true});
+ });
+ await page.mouse.move(firstLamp.x+firstLamp.width/2,lampY);
+ await page.mouse.down();
+ await page.mouse.move(firstRoom.x+firstRoom.width*.48,lampY,{steps:8});
+ assert.equal(await page.locator('#light').inputValue(),'48');
+ await page.locator('#lamp').evaluate(el=>el.releasePointerCapture(Number(el.dataset.testPointer)));
+ await page.mouse.move(firstRoom.x+firstRoom.width*.5,lampY);
+ await page.mouse.up();
+ assert.equal(await page.locator('#light').inputValue(),'30');
+ assert.equal(await page.locator('#notes li').count(),1);
+ assert(!(await page.locator('#notes').innerText()).includes('curtain detail'));
+ assert(await page.locator('#undo').isDisabled());
+
+ // Moving the slider away and back within one gesture leaves undo untouched.
+ await page.locator('#light').evaluate(el=>{
+  for(const value of ['32','30']){
+   el.value=value;
+   el.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  el.dispatchEvent(new Event('change',{bubbles:true}));
+ });
+ assert(await page.locator('#undo').isDisabled());
+
  await page.locator('#language').click();
  // Opening is gated by two distinct objects, with visible progress and feedback.
  await page.locator('#finish').click({force:true});assert(!(await page.locator('#ending').isVisible()));assert((await page.locator('#readiness').innerText()).includes('0/2'));assert((await page.locator('#status').innerText()).includes('2'));
